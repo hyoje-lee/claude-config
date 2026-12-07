@@ -69,15 +69,19 @@ Claude Code를 더 편하게 사용하기 위한 커스텀 skill, rule, 설정�
 - **구조**: bare 저장소를 이 클론의 git 디렉터리 안(`<git-dir>/local.git`)에 두고, 작업 트리로 `local/`을 지정한다. 일반 클론이면 `.git/local.git`, meta-repo의 submodule이면 `.git/modules/claude-config/local.git`이 된다.
 - **`local/` 안에 `git init`하지 않는 이유**: `claude-sync-to-home`은 `local/`의 일반 파일을 `~/.claude/`로 복사하므로 `local/.git`도 함께 복사된다. 또 이 repo가 추적하는 `local/*.example`과 같은 폴더에 중첩 저장소가 생겨 두 저장소가 충돌한다.
 - **push 차단**: remote를 두지 않는다. 래퍼가 `push`·`remote`·`fetch`·`pull` 같은 명령을 거부하고, `init`이 만드는 `pre-push` hook도 push를 막는다.
+- **`clean`·`stash` 차단**: `clean`은 커밋하지 않은 파일을 지우고, 그 파일은 기록에 없으니 되살릴 수 없다. `-x`를 붙이면 `info/exclude`를 무시해 `*.example`까지 지운다. `stash`는 이 용도에 쓸 일이 없어 함께 막는다. `restore`·`checkout`·`reset`은 이전 상태로 되돌리는 수단이라 허용한다. 다만 커밋하지 않은 변경을 덮어쓸 수 있으므로 먼저 `snapshot`을 찍는다.
+- **명령 검사의 한계**: 래퍼는 첫 인자만 검사하므로 `-c k=v push`처럼 전역 옵션을 앞에 붙이면 통과한다. push는 `pre-push` hook이 한 번 더 막지만, `clean`·`stash`에는 이런 이중 장치가 없다.
+- **`snapshot [메시지]`**: `add -A`와 `commit`을 한 번에 실행한다. 메시지를 생략하면 `snapshot <KST 시각>`(예: `snapshot 2026-12-07 14:30:00 KST`)을 쓴다. 바뀐 파일이 없으면 `변경 없음`을 출력하고 종료 코드 0으로 끝난다.
 - **`*.example` 제외**: 템플릿은 이 repo가 이미 추적하므로 로컬 기록에서는 뺀다(`init`이 `info/exclude`에 등록).
 - **주의**: 기록은 클론마다 따로 생긴다. 클론을 지우거나 새로 받으면 이전 기록은 따라오지 않는다. 새 클론에서는 `init`부터 다시 시작한다.
 
 ```bash
 ./local-git init                 # 클론마다 한 번
 ./local-git status
-./local-git add -A
-./local-git commit -m "설명"
+./local-git snapshot             # 메시지: snapshot <KST 시각>
+./local-git snapshot "설명"      # add -A + commit -m "설명"
 ./local-git log --oneline
+./local-git restore --source=<커밋> -- <파일>  # 이전 상태로 되돌리기
 ```
 
 ## 규칙 로딩 (`home/rules/`)

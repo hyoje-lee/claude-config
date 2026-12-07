@@ -8,8 +8,9 @@
 # values. Each clone keeps its own history; deleting the clone deletes it.
 #
 # Usage:
-#   ./local-git init          # create the history repo once per clone
-#   ./local-git <git args>    # e.g. status, add -A, commit -m "...", log
+#   ./local-git init               # create the history repo once per clone
+#   ./local-git snapshot [msg...]  # add -A + commit; default msg: snapshot <KST time>
+#   ./local-git <git args>         # e.g. status, log, diff, restore
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,7 +23,7 @@ lgit() {
 }
 
 if [[ $# -eq 0 ]]; then
-    echo "사용법: ./local-git init | ./local-git <git 명령>" >&2
+    echo "사용법: ./local-git init | ./local-git snapshot [메시지] | ./local-git <git 명령>" >&2
     exit 2
 fi
 
@@ -55,6 +56,36 @@ case "$1" in
         echo "local/ 기록은 이 클론 전용이라 '$1' 명령을 허용하지 않는다." >&2
         exit 1
         ;;
+    # clean deletes uncommitted files that the history cannot bring back
+    # (with -x it also ignores info/exclude and deletes *.example).
+    # restore/checkout/reset stay allowed: they are how you recover an
+    # earlier state.
+    clean)
+        echo "'clean' 명령은 local/의 커밋되지 않은 파일을 지울 수 있어 허용하지 않는다." >&2
+        exit 1
+        ;;
+    # stash deletes nothing, but it has no use here and hides live settings
+    # from local/ until popped.
+    stash)
+        echo "'stash' 명령은 local/ 기록에 쓸 일이 없어 허용하지 않는다. 변경을 남기려면 ./local-git snapshot을 쓴다." >&2
+        exit 1
+        ;;
 esac
+
+if [[ "$1" == "snapshot" ]]; then
+    shift
+    message="$*"
+    if [[ -z "$message" ]]; then
+        message="snapshot $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M:%S KST')"
+    fi
+    lgit add -A
+    if lgit diff --cached --quiet; then
+        echo "변경 없음"
+        exit 0
+    fi
+    lgit commit --quiet -m "$message"
+    lgit log -1 --format='기록했다: %h %s'
+    exit 0
+fi
 
 lgit "$@"
