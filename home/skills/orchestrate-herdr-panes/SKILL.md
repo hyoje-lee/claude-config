@@ -23,7 +23,8 @@ Invoking this skill turns on orchestration mode for the rest of the session.
 - **With a task**: start at step 1 for that task.
 - **Without a task**: do step 1, report the mode in one line, and wait for the next request.
 - **While on**: run every work request through step 2's delegation decision, whether it changes files or needs substantial investigation or review, then continue with steps 3–6 for the units you delegate. Answer simple questions and discussion directly. When step 2 finds nothing worth delegating, do the work yourself as you would without this skill, and say so in one line.
-- **State line**: start every plan and final report with `Orchestration: on · backend <name> · panes <yes|no>`, so the mode and backend survive context compaction.
+- **Delegated approval**: when the user tells you to approve plans yourself, at invocation or later, approval is delegated until the user asks you to ask again. See "Get approval" in step 2 for what you may approve.
+- **State line**: start every plan and final report with `Orchestration: on · backend <name> · panes <yes|no> · approval <ask|delegated>`, so the mode, backend, and approval setting survive context compaction.
 - **Changing backend**: when the user names another backend, load its file and use it for units not yet started.
 - **Off**: when the user asks to stop orchestrating, stop and remove any workers and worktrees you still own (step 6), then confirm the mode is off.
 
@@ -80,7 +81,17 @@ Keep units small enough that one worker can finish without coordinating with ano
 
 ### Get approval
 
-Show the plan, including the state line, any uncommitted changes, and which units you will do yourself, and wait for the user's approval before starting any worker. The user may change any unit's worker before approving. A plan with only read-only units can be one or two lines.
+Show the plan, including the state line, any uncommitted changes, and which units you will do yourself. The user may change any unit's worker before approving. A plan with only read-only units can be one or two lines.
+
+- **approval ask**: wait for the user's approval before starting any worker.
+- **approval delegated**: approve the plan yourself and start without waiting, unless it is risky. A plan is risky if any unit:
+  - changes or reads paths outside the target repository, or deletes or moves many files, or makes a change that is hard to undo (for example a data migration);
+  - overlaps the user's uncommitted changes;
+  - touches secrets, credentials, or permission settings;
+  - has effects outside the machine (push, deploy, publish, external services);
+  - hands off to another backend or uses a worker more expensive than the backend's default.
+
+  For a risky plan, ask the user even with delegated approval. The same applies to a scope change mid-run: ask before widening a unit's scope.
 
 ## 3. Brief and start workers
 
