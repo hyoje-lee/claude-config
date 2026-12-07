@@ -18,7 +18,7 @@ Invoking this skill turns on orchestration mode for the rest of the session.
 - **Arguments**: choose the backend by the first rule that applies; the remaining arguments are the task.
   1. The arguments start with `--backend <name>`, or their first word is a backend name, meaning `references/workers-<word>.md` exists. Treat the first word as a backend only on an exact match with an existing file.
   2. The user names a backend in plain words.
-  3. No backend is named: if exactly one `workers-*.md` exists, use it; if there are several, list them and ask the user.
+  3. No backend is named: use the default backend, `claude`, even when other backend files exist.
   If a named backend file does not exist, list the existing ones and ask.
 - **With a task**: start at step 1 for that task.
 - **Without a task**: do step 1, report the mode in one line, and wait for the next request.
