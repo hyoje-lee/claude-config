@@ -29,7 +29,7 @@ Workers are Claude Code sessions. This is the default backend.
 
 Tell the user in one line that panes are unavailable and workers will run as built-in subagents without a live view. Then follow the core steps with these changes:
 
-- **Start**: use the Agent tool with the brief as the prompt, `model: sonnet` (or the named model), and `isolation: "worktree"` for units that change files. Skip the manual `git worktree add`; when a worker finishes with changes, the Agent tool reports its worktree path and branch, which take the place of `$wt` and `orch/<unit>`.
+- **Start**: use the Agent tool with the brief as the prompt and `model: sonnet` (or the named model). For a unit that changes files, add `isolation: "worktree"` and skip the manual `git worktree add` and `$branch="orch/<unit>"`: when the worker finishes with changes, set `$wt` and `$branch` to the worktree path and branch the Agent tool reports; if it reports no changes, the tool has already removed its worktree, so set `$branch` to empty. A read-only unit runs without isolation, with `$wt` set to `$repo` and `$branch` empty, as in the core.
 - **Brief reporting lines**: replace the hc reporting lines with: "When done or stuck, end your turn with a report: `<unit>: <done|blocked>`, a short summary, the files you changed, and the checks you ran with their results."
 - **Supervise**: workers run in the background and you are notified when each finishes; send follow-ups to the same worker with `SendMessage`. Skip the pane-input check.
-- **Clean up**: there are no hc terminals to remove; remove each reported worktree and branch as in step 6.
+- **Clean up**: there are no hc terminals to remove; remove worktrees and branches with each unit's `$wt` and `$branch` as in step 6.
