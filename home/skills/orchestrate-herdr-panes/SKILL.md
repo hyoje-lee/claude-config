@@ -76,14 +76,23 @@ Show the plan, including the state line and which units you will do yourself, an
 
 Record the starting commit once per plan: `repo=$(git rev-parse --show-toplevel); base=$(git -C "$repo" rev-parse HEAD)`.
 
+Create one directory for this plan's worktrees and reports outside every repository. Next to the repository is not safe: for a submodule, that is inside the parent repository.
+
+```sh
+root="${XDG_STATE_HOME:-$HOME/.local/state}/orch-worktrees/$(basename "$repo")-$(printf '%s' "$repo" | cksum | cut -d' ' -f1)"
+mkdir -p "$root"
+git -C "$root" rev-parse --git-dir >/dev/null 2>&1 && echo "inside a repository: $root"
+```
+
+If the check prints, do not create worktrees there; ask the user for another location.
+
 Keep three values per unit and use them in every later step: `$wt` (its working directory), `$branch` (its worktree branch, empty for none), and `$report` (its long-report file, outside the repository):
 
 ```sh
-mkdir -p "$(dirname "$repo")/.orch-worktrees"
-report="$(dirname "$repo")/.orch-worktrees/$(basename "$repo")-<unit>.report.md"
+report="$root/<unit>.report.md"
 
 # A unit that changes files gets a dedicated worktree:
-wt="$(dirname "$repo")/.orch-worktrees/$(basename "$repo")-<unit>"
+wt="$root/<unit>"
 branch="orch/<unit>"
 git -C "$repo" worktree add -b "$branch" "$wt" "$base"
 
@@ -104,6 +113,7 @@ hc run --bg --name <unit> --cwd "$wt" \
 
 - Use the unit name as the terminal name (lowercase letters, digits, `-`, `_`).
 - Confirm each worker actually started on its brief: check `hc get <unit>` and `hc read <unit> --lines 0`. A template launch also reports `first_message.sent`. Answer startup dialogs as the backend says. Never resend a brief blindly: read the screen first.
+- Any worker may stop at a folder or workspace trust prompt before it starts working. If the prompt names the target repository or the unit's `$wt`, accept it yourself and continue, using the keys the backend file gives (or the screen shows, if the backend gives none). Ask the user only when it names another path or you cannot accept it.
 - If a worker still does not start, follow the backend's failure handling.
 - Tell the user which pane runs which unit (name, terminal address, one-line task), and that they can type into a pane to steer that worker.
 
@@ -132,10 +142,10 @@ For each finished unit that changes files:
 
 ## 6. Integrate, clean up, and report
 
-- Bring each verified unit that changes files into the main checkout as an uncommitted change, staging only the unit's scope paths in its worktree so build or test artifacts stay out:
+- Bring each verified unit that changes files into the main checkout as an uncommitted change. Limit both commands to the unit's scope paths: the worker may have staged other files in its worktree, and build or test artifacts must stay out.
   ```sh
   git -C "$wt" add -A -- <scope paths>
-  git -C "$wt" diff --cached --binary "$base" | git -C "$repo" apply
+  git -C "$wt" diff --cached --binary "$base" -- <scope paths> | git -C "$repo" apply
   ```
   Plain `git apply` changes only the working tree and leaves the main index untouched (new files show as untracked). If the main checkout already has uncommitted changes in the same files, or the patch does not apply cleanly, stop and ask the user.
 - After integration, run the repository's overall checks once in the main checkout.
@@ -146,7 +156,11 @@ For each finished unit that changes files:
   git -C "$repo" branch -D "$branch"
   ```
   Use `--force` only after the unit is integrated or deliberately abandoned, because it discards the worktree's changes. Keep a worktree only if the user asks to inspect it. Never remove `$wt` when it is the main checkout (`$branch` empty).
-- Delete each unit's `$report` and `$report.before` files.
+- Delete each unit's `$report` and `$report.before` files, then remove `$root` and its parent if they are empty:
+  ```sh
+  rmdir "$root" 2>/dev/null; rmdir "$(dirname "$root")" 2>/dev/null; true
+  ```
+  `rmdir` removes only empty directories, so a worktree kept for inspection stays.
 - Report per unit, after the state line: what changed, how you verified it, and any remaining risk. Do not commit, push, or sync; if the user wants a commit, hand off to the git-commit-message skill.
 
 ## Rules

@@ -15,7 +15,7 @@ Workers are Claude Code sessions. This is the default backend.
 
 ## Startup dialogs
 
-- **Folder trust**: Claude Code asks whether to trust every new worktree path; hc reports the worker as blocked with "trust this folder". Read the screen. If the dialog names the target repository you planned for, accept it with `hc keys <unit> down enter` (the trust option is the second choice); the worker then processes its brief. If it names any other path, ask the user.
+- **Folder trust**: Claude Code shows it when the target repository has not been trusted yet; trust is recorded per repository, so worktrees of a trusted repository start without it. hc reports the worker as blocked with "trust this folder". Follow the core trust rule: read the screen, and accept with `hc keys <unit> down enter` (the trust option is the second choice); the worker then processes its brief.
 - Any other dialog: read the screen and ask the user.
 
 ## Failure handling
