@@ -22,7 +22,7 @@ Invoking this skill turns on orchestration mode for the rest of the session.
   If a named backend file does not exist, list the existing ones and ask.
 - **With a task**: start at step 1 for that task.
 - **Without a task**: do step 1, report the mode in one line, and wait for the next request.
-- **While on**: run every request that changes files through steps 2–6. Answer questions and discussion normally. When step 2 finds nothing worth delegating, do the work yourself as you would without this skill, and say so in one line.
+- **While on**: run every work request through step 2's delegation decision, whether it changes files or needs substantial investigation or review, then continue with steps 3–6 for the units you delegate. Answer simple questions and discussion directly. When step 2 finds nothing worth delegating, do the work yourself as you would without this skill, and say so in one line.
 - **State line**: start every plan and final report with `Orchestration: on · backend <name> · panes <yes|no>`, so the mode and backend survive context compaction.
 - **Changing backend**: when the user names another backend, load its file and use it for units not yet started.
 - **Off**: when the user asks to stop orchestrating, stop and remove any workers and worktrees you still own (step 6), then confirm the mode is off.
@@ -36,6 +36,12 @@ A backend is `references/workers-<name>.md` next to this file. This skill ships 
 3. **Startup dialogs**: which dialogs a starting worker may show and how to answer them.
 4. **Failure handling**: what to do when panes are unavailable, when a worker fails to start, or when it exits or errors mid-task: retry, hand off to another backend, or stop.
 
+A backend file may also define a fifth, optional item:
+
+5. **Delegation**: how its cost changes the delegation decision in step 2, for example delegating smaller units when its workers are cheap.
+
+For the delegation decision, the user's instruction for the current work comes first, then the backend's Delegation item, then the default criteria in step 2. A backend can change only that decision; it cannot relax plan approval, scope limits, verification, or the rules for workers.
+
 Handing a unit to another backend changes the worker, so announce it and get the user's approval first.
 
 ## 1. Preconditions
@@ -48,14 +54,18 @@ Handing a unit to another backend changes the worker, so announce it and get the
 
 ## 2. Plan and get approval
 
+### Check uncommitted work
+
+For each request, set `repo=$(git rev-parse --show-toplevel)` in the target repository and run `git -C "$repo" status --short`. Worktrees start from `HEAD`, so workers do not see uncommitted changes in the main checkout. If there are any, list them in the plan. For a unit whose scope overlaps them or that depends on them, tell the user and offer these options: the user commits them first, you do that unit yourself in the main checkout, or the unit is left out. Never stash, commit, or discard the user's changes yourself.
+
 ### Decide whether to delegate
 
-Delegation is not free: a worker starts cold and rereads code you may already have read, the brief costs tokens, and you reread its diff and rerun its checks. It pays off only when the implementation work is large compared with that overhead.
+Delegate the work that takes effort and keep your attention on judgment. Delegation is not free: a worker starts cold and rereads code you may already have read, the brief costs tokens, and you reread its result and rerun its checks. It pays off only when the work is large compared with that overhead.
 
-- **Delegate** a unit when it needs substantial implementation, repeated build/test cycles with long output, or wide code exploration that would otherwise fill your context, or when it can run in parallel with other units.
-- **Do it yourself** when the change is a few small edits, is quicker to make than to describe in a brief, or mostly needs context you already hold.
+- **Delegate** a unit when it needs substantial implementation, repeated build/test cycles with long output, or an investigation or review that reads widely and would otherwise fill your context, or when it can run in parallel with other units.
+- **Do it yourself** when the work is a few small edits or a quick lookup, is quicker to do than to describe in a brief, or mostly needs context you already hold.
 
-Mixed plans are fine: delegate the large units and do the small ones yourself.
+These are the default criteria; the user's instruction and the backend's Delegation item take precedence, in that order (see Backends). Mixed plans are fine: delegate the large units and do the small ones yourself.
 
 ### Split into units
 
@@ -70,11 +80,11 @@ Keep units small enough that one worker can finish without coordinating with ano
 
 ### Get approval
 
-Show the plan, including the state line and which units you will do yourself, and wait for the user's approval before starting any worker. The user may change any unit's worker before approving.
+Show the plan, including the state line, any uncommitted changes, and which units you will do yourself, and wait for the user's approval before starting any worker. The user may change any unit's worker before approving. A plan with only read-only units can be one or two lines.
 
 ## 3. Brief and start workers
 
-Record the starting commit once per plan: `repo=$(git rev-parse --show-toplevel); base=$(git -C "$repo" rev-parse HEAD)`.
+Record the starting commit once per plan, using `$repo` from step 2: `base=$(git -C "$repo" rev-parse HEAD)`.
 
 Create one directory for this plan's worktrees and reports outside every repository. Next to the repository is not safe: for a submodule, that is inside the parent repository.
 
@@ -131,7 +141,7 @@ hc run --bg --name <unit> --cwd "$wt" \
 
 A worker report is a claim, not evidence.
 
-For a read-only unit, confirm it changed nothing (`git -C "$repo" status --short` must match `$report.before`), then check its findings against the code yourself.
+For a read-only unit, confirm it changed nothing (`git -C "$repo" status --short` must match `$report.before`), then check its key claims and the evidence behind its conclusions against the code yourself. Spot-check; do not redo the whole investigation.
 
 For each finished unit that changes files:
 
