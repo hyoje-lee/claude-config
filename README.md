@@ -24,6 +24,7 @@ Claude Code를 더 편하게 사용하기 위한 커스텀 skill, rule, 설정�
 - `claude-sync-to-home` — `home/` 내용을 `~/.claude/`로 복사. settings.json은 머신 override가 있으면 merge해서 기록한다(아래 참고). **사용자가 명시적으로 지시했을 때만 실행한다.** `rules`·`skills`·`agents`·`output-styles`는 repo가 관리하는 디렉터리라 repo에 없는 파일을 고아로 보고 삭제를 제안한다. 다만 Claude Code가 직접 관리하는 `skills/synced/`(claude.ai 계정 skill 동기화, 2.1.280부터 터미널 세션에도 내려받음)와 `skills/.trash/`는 고아 검사·백업·빈 디렉터리 정리에서 제외한다.
 - `claude-diff-with-home` — `home/`과 `~/.claude/`의 차이 확인. settings.json은 merge 결과를 기준으로 보여준다(= sync하면 무엇이 바뀔지). 실체는 `claude-sync-to-home --dry-run`의 얇은 래퍼라, 무엇이 바뀌는지 계산하는 로직은 `claude-sync-to-home` 한 곳에만 있다(관리 디렉터리 추가 등은 그 파일만 고치면 된다).
 - `claude-merge-settings` — baseline과 override를 deep-merge하는 도구. 위 두 스크립트가 내부적으로 사용한다(`jq` 필요).
+- `local-git` — git-ignored인 `local/`의 변경 이력을 이 클론 안에만 기록하는 git 래퍼. push하지 않는다([아래 참고](#local-변경-이력-local-git)).
 - `tests/settings-merge.sh` — `claude-merge-settings`를 임시 JSON 고정물로 직접 호출해, 중첩 객체 deep-merge·스칼라 override 우선·배열 union(baseline 순서 유지, 중복 제거)·타입 불일치 시 override 승리·무효 override 무시(baseline 그대로)·baseline 오류 시 exit 1을 검증한다.
 - `tests/sync-home.sh` — 임시 HOME과 repo 사본에서 diff/sync를 실행해, dry-run이 아무것도 쓰지 않는지·dry-run이 보고한 항목이 sync에서 그대로 적용되는지·sync 직후 재실행이 멱등한지·무효 override/경로 중복을 거부하는지 검증한다. 실제 `~/.claude`는 건드리지 않는다.
 
@@ -60,6 +61,24 @@ Claude Code를 더 편하게 사용하기 위한 커스텀 skill, rule, 설정�
 - `claude-diff-with-home`은 merge 결과를 기준으로 diff를 보여주므로, sync 전에 실제 반영될 내용을 확인할 수 있다.
 
 > 머신 종속 실제 값은 `local/`에만 두고 **절대 커밋하지 말 것.** 루트 `.gitignore`가 `local/*`를 무시하고 `*.example` 템플릿만 추적한다.
+
+### `local/` 변경 이력 (`local-git`)
+
+`local/`은 이 repo의 git에서 제외되지만, 변경 이력은 남기고 싶을 때가 있다. `./local-git`은 `local/`만 따로 기록하는 **이 클론 전용 git 저장소**를 다룬다. push하지 않으며, 기록은 이 머신의 이 클론 안에만 남는다.
+
+- **구조**: bare 저장소를 이 클론의 git 디렉터리 안(`<git-dir>/local.git`)에 두고, 작업 트리로 `local/`을 지정한다. 일반 클론이면 `.git/local.git`, meta-repo의 submodule이면 `.git/modules/claude-config/local.git`이 된다.
+- **`local/` 안에 `git init`하지 않는 이유**: `claude-sync-to-home`은 `local/`의 일반 파일을 `~/.claude/`로 복사하므로 `local/.git`도 함께 복사된다. 또 이 repo가 추적하는 `local/*.example`과 같은 폴더에 중첩 저장소가 생겨 두 저장소가 충돌한다.
+- **push 차단**: remote를 두지 않는다. 래퍼가 `push`·`remote`·`fetch`·`pull` 같은 명령을 거부하고, `init`이 만드는 `pre-push` hook도 push를 막는다.
+- **`*.example` 제외**: 템플릿은 이 repo가 이미 추적하므로 로컬 기록에서는 뺀다(`init`이 `info/exclude`에 등록).
+- **주의**: 기록은 클론마다 따로 생긴다. 클론을 지우거나 새로 받으면 이전 기록은 따라오지 않는다. 새 클론에서는 `init`부터 다시 시작한다.
+
+```bash
+./local-git init                 # 클론마다 한 번
+./local-git status
+./local-git add -A
+./local-git commit -m "설명"
+./local-git log --oneline
+```
 
 ## 규칙 로딩 (`home/rules/`)
 
