@@ -7,7 +7,7 @@ Claude Code를 더 편하게 사용하기 위한 커스텀 skill, rule, 설정�
 - `home/` — `~/.claude/`로 sync되는 영역. 폴더 구조가 `~/.claude/` 레이아웃을 그대로 미러링한다.
   - `home/CLAUDE.md` — `~/.claude/CLAUDE.md`를 빈 상태로 두기 위한 placeholder(의도적 빈 파일). 전역 지시는 `home/rules/`로 관리한다.
   - `home/rules/` — Claude Code 전역 규칙(응답 형식·도구 사용·git 커밋·Python·agent 지시 파일 작성 등)
-  - `home/skills/` — 커스텀 skill 정의
+  - `home/skills/` — 커스텀 skill 정의. 다른 저장소에서 받아 온 skill도 여기 둔다([외부 skill](#외부-skill) 참고).
   - `home/output-styles/` — output style 정의. `rules/`보다 강한 **시스템 프롬프트 층위**에 놓이는 지침이며, 기본값은 `home/settings.json`의 `outputStyle`로 지정한다(아래 참고).
   - `home/settings.json` — Claude Code 설정의 **공통 baseline**(권한·언어·attribution 기본값 등). git에 커밋되며, 머신 종속 값은 여기 두지 않는다.
 - `local/` — **머신 종속 설정을 두는 곳.** `local/*`는 git-ignored라 이 머신에만 적용된다.
@@ -120,6 +120,27 @@ paths:
 - 서버는 루프백 주소와 인증 토큰을 사용한다. 로컬 소켓이 차단되어도 요약 작성·수입과 독립 HTML 내보내기는 가능하다. 원본 세션·레지스트리는 수정하지 않으며, 추론·첨부 본문·도구 원문은 화면 근거에서 제외한다. 마스킹은 최선의 노력 방식이므로 내보낸 파일은 공유 전에 내용을 확인해야 한다.
 
 명령 실행 순서, 요약 입력 형식, 시작·갱신·종료·정적 내보내기 예시와 한계는 [운영 지침](home/skills/session-dashboard/references/usage.md)을 따른다. 합성 기록 기반 검증은 `python3 -B tests/session-dashboard-core.py`와 `python3 -B tests/session-dashboard-ui.py`로 실행한다. 실제 개인 기록을 테스트에 사용하지 않는다.
+
+## 외부 skill
+
+다른 저장소의 skill 파일을 특정 커밋에서 받아 `home/skills/`에 그대로 둔 것이다. 원본 저장소 전체가 sync 대상에 섞이지 않도록 submodule이 아니라 필요한 파일만 받는다. 받은 파일은 직접 고치지 않고, 바꿀 내용이 있으면 원본 커밋을 바꿔 다시 받는다.
+
+| skill | 원본 저장소 | 원본 경로 | 고정 커밋 |
+|---|---|---|---|
+| `herdr-core` | [herdrdev/herdr-core](https://github.com/herdrdev/herdr-core) | `skills/herdr-core/SKILL.md` | `d21484342a1431b018f41e753b328ad049983649` (`v0.1.23`) |
+
+- **`herdr-core`**: herdr-core의 CLI인 `hc`를 쓰게 하는 진입점이다. 본문은 짧고, 실제 사용법은 설치된 바이너리가 `hc --skill`과 `herdr-app --skill`로 버전에 맞춰 출력한다. 그래서 바이너리를 업데이트해도 이 파일을 바로 갱신할 필요는 없다. 예전 터미널 multiplexer용 `herdr` skill([herdrdev/herdr](https://github.com/herdrdev/herdr)의 `skills/herdr/SKILL.md`)과는 다른 skill이다.
+- **고정 방식**: 태그는 옮겨질 수 있으므로 표에는 커밋 해시를 적고, 태그는 참고로만 괄호에 남긴다.
+- **업데이트**: 새 커밋 해시를 정하고 아래 명령으로 다시 받은 뒤, `git diff`로 바뀐 내용을 확인하고 표의 고정 커밋을 고친다.
+
+```bash
+# 최신 태그와 커밋 해시 확인
+git ls-remote --tags https://github.com/herdrdev/herdr-core.git
+# 정한 커밋의 파일만 받기
+COMMIT=<커밋 해시>
+curl -fsSL -o home/skills/herdr-core/SKILL.md \
+  "https://raw.githubusercontent.com/herdrdev/herdr-core/$COMMIT/skills/herdr-core/SKILL.md"
+```
 
 ## Skill 작성 가이드
 
