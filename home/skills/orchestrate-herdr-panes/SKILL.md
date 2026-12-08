@@ -24,7 +24,7 @@ Invoking this skill turns on orchestration mode for the rest of the session.
 - **Without a task**: do step 1, report the mode in one line, and wait for the next request.
 - **While on**: run every work request through step 2's delegation decision, whether it changes files or needs substantial investigation or review, then continue with steps 3–6 for the units you delegate. Answer simple questions and discussion directly. When step 2 finds nothing worth delegating, do the work yourself as you would without this skill, and say so in one line.
 - **Delegated approval**: when the user tells you to approve plans yourself, at invocation or later, approval is delegated until the user asks you to ask again. See "Get approval" in step 2 for what you may approve.
-- **State line**: start every plan and final report with `Orchestration: on · backend <name> · panes <yes|no> · approval <ask|delegated>`, so the mode, backend, and approval setting survive context compaction.
+- **State line**: start every plan and final report with `Orchestration: on · backend <name> · panes <yes|no> · layout <yes|no> · approval <ask|delegated>`, so the mode, backend, layout, and approval setting survive context compaction.
 - **Changing backend**: when the user names another backend, load its file and use it for units not yet started.
 - **Off**: when the user asks to stop orchestrating, stop and remove any workers and worktrees you still own (step 6), then confirm the mode is off.
 
@@ -52,6 +52,7 @@ Handing a unit to another backend changes the worker, so announce it and get the
 - Panes are available when `$HC_TERMINAL_ID` is set and this terminal has both Herdr labels:
   `hc get "$HC_TERMINAL_ID" | jq -r '.labels["herdr.space"], .labels["herdr.tab"]'`
   Before the first hc command in the session, run `hc --skill` and follow it; this skill only adds orchestration rules on top of it. If panes are not available, follow the backend's failure handling for that case.
+- Pane layout is available when panes are available and `command -v herdr-app` succeeds. If it is, run `herdr-app --skill` once before the first layout change and use only the layout commands it documents. If it is not, set `layout no`: workers still open as panes, placed by Herdr's default.
 
 ## 2. Plan and get approval
 
@@ -81,7 +82,7 @@ Keep units small enough that one worker can finish without coordinating with ano
 
 ### Get approval
 
-Show the plan, including the state line, any uncommitted changes, and which units you will do yourself. The user may change any unit's worker before approving. A plan with only read-only units can be one or two lines.
+Show the plan, including the state line, any uncommitted changes, the pane layout (see "Plan the layout" in step 3), and which units you will do yourself. The user may change any unit's worker before approving. A plan with only read-only units can be one or two lines.
 
 - **approval ask**: wait for the user's approval before starting any worker.
 - **approval delegated**: approve the plan yourself and start without waiting, unless it is risky. A plan is risky if any unit:
@@ -123,6 +124,20 @@ git -C "$repo" status --short > "$report.before"   # to check later that it chan
 ```
 
 A backend that creates worktrees itself sets `$wt` and `$branch` from what it reports.
+
+### Plan the layout
+
+While planning (step 2), decide how this tab's panes will be arranged for the number of workers that will run at once, so the user can tell them apart at a glance. Default layout:
+
+- This session (the orchestrator) is a left column of about one third of the tab's width.
+- Workers fill the right column, stacked top to bottom as rows of equal height, in the plan's unit order.
+- With one worker, the right column holds only that worker.
+
+The user's preference overrides this default. Show the chosen layout in the plan in one line, as part of the plan the user approves.
+
+With `layout yes`, apply the layout with `herdr-app` as each worker's pane opens, and keep it when a worker is replaced or removed. If `herdr-app` cannot produce part of the layout, use the closest arrangement it supports and say so in one line. With `layout no`, skip this and say once in the plan that panes keep Herdr's default placement.
+
+### Start workers
 
 Write each brief from [references/brief-template.md](references/brief-template.md), then start the worker with its brief in the same `run` call so it opens as a split pane in this tab:
 
@@ -188,5 +203,5 @@ For each finished unit that changes files:
 
 - Do not let workers start other agents, commit, push, sync, or edit files outside their scope.
 - Workers run interactively, never in one-shot print modes, so they stay watchable and available for another turn.
-- Do not call `herdr-app`; pane placement relies only on the `herdr.space` and `herdr.tab` labels.
+- Use `herdr-app` only to arrange the panes of this tab for the current plan; never change other spaces or tabs, Herdr settings, or mods with it. Panes join this tab through the `herdr.space` and `herdr.tab` labels.
 - Do not leave workers or worktrees behind when you finish or abandon the work.
