@@ -45,5 +45,6 @@
     "type": "command",
     "command": "bash ~/.claude/statusline-command.sh"
   },
-  "crossSessionInbound": "accept"
+  "crossSessionInbound": "accept",
+  "feedbackDrafts": "off"
 }
