@@ -126,16 +126,16 @@ esac
 line1="${debian_chroot:+($debian_chroot)}\033[01;32m$(whoami)@$(hostname -s)\033[00m:\033[01;34m${path_display}\033[00m"
 [ -n "$sname" ] && line1="${line1} \033[02m(${sname})\033[00m"
 
-# Peer name: the local session registry holds the addressable name — what
-# ListAgents shows and SendMessage targets (e.g. "dir-5b"; may change on resume
-# since the file is keyed to the process). The JSON's session_name above is
-# only a display title, not the address. The registry is undocumented, so a
-# miss simply omits the peer tag.
+# Peer name: the addressable name from the (undocumented) session registry.
+# It starts as "dir-5b" but is replaced by the auto title or a /rename name,
+# so it is dropped when it only repeats line 1's session_name. A registry miss
+# omits the tag.
 peer=""
 if [ "$sid" != "nosession" ]; then
   sfile=$(grep -ls "$sid" "$HOME/.claude/sessions/"*.json 2>/dev/null | head -1)
-  [ -n "$sfile" ] && peer=$(jq -r '.name // empty' "$sfile" 2>/dev/null)
+  [ -n "$sfile" ] && peer=$(jq -r '.name // empty | gsub("\\s+"; " ")' "$sfile" 2>/dev/null)
 fi
+[ -n "$peer" ] && [ "$peer" = "$(printf '%s' "$sname" | tr -s '[:space:]' ' ')" ] && peer=""
 
 # --- line 2: session telemetry ---------------------------------------------
 sep="\033[02m│\033[00m"
