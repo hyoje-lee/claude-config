@@ -10,8 +10,8 @@ Workers are Claude Code sessions. This is the default backend.
 
 ## Launch
 
-- `<worker command>`: `claude --model sonnet` (or `claude --model <model>` for a model the user named).
-- The worker inherits the user's Claude Code settings, including the default permission mode, so it needs no permission flags.
+- `<worker command>`: `claude --model sonnet --permission-mode auto` (or `claude --model <model> --permission-mode auto` for a model the user named).
+- Workers run in auto mode so they work without permission prompts. Pass the flag explicitly: otherwise the worker takes the default mode from settings, which the target repository's own settings can change.
 
 ## Startup dialogs
 
