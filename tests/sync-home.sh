@@ -8,6 +8,7 @@
 #   - sync 직후 diff는 "차이 없음", sync는 "변경 사항 없음"(멱등)
 #   - 무효 override·home/local 중복은 dry-run이 통과시키고 sync가 거부한다
 #   - 승인 프롬프트에 n을 주면 local/고아는 건드리지 않는다
+#   - local/의 자체 git 기록(.git·.gitignore)은 ~/.claude로 복사하지 않는다
 #
 # 단언은 파일 시스템 결과·종료 코드·경로 언급 여부 위주로 둔다. 안내 문구·요약
 # 포맷·프롬프트 개수가 바뀌어도 깨지지 않게 하기 위함이다(동작이 바뀔 때만 깨진다).
@@ -37,9 +38,8 @@ new_fixture() {  # new_fixture <name>  → FX(repo) / HOME_DIR / H(~/.claude)
     HOME_DIR="$TEST_ROOT/$1/home"
     H="$HOME_DIR/.claude"
     mkdir -p "$FX" "$H"
-    rsync -a --exclude='/.git' --exclude='/_backup' --exclude='/local/*' "$REPO/" "$FX/"
+    rsync -a --exclude='/.git' --exclude='/_backup' --exclude='/local/' "$REPO/" "$FX/"
     mkdir -p "$FX/local"
-    cp "$REPO"/local/*.example "$FX/local/" 2>/dev/null || true
 }
 # rsync는 크기+mtime으로 같은 파일을 판정하므로, 미리 둔 HOME 파일은 과거 mtime으로 둔다.
 age_home() { find "$HOME_DIR" -type f -exec touch -d '2020-01-01 00:00:00' {} +; }
@@ -71,6 +71,9 @@ echo '{"env":{"HTTPS_PROXY":"http://p:1"},"permissions":{"allow":["Bash(foo:*)"]
 echo new-local > "$FX/local/rules/local-only.md"                                               # local 변경
 echo new-agent > "$FX/local/agents/new.md"                                                     # local 신규
 echo '{"stray":1}' > "$FX/home/settings.local.json"                                            # 떠도는 파일: 항상 제외
+mkdir -p "$FX/local/.git/refs" "$FX/local/skills/s/.git"                                       # local/ 자체 git 기록: 항상 제외
+echo ref > "$FX/local/.git/HEAD"; echo ref > "$FX/local/.git/refs/x"; echo ref > "$FX/local/skills/s/.git/HEAD"
+echo '*.tmp' > "$FX/local/.gitignore"
 age_home
 
 before="$(snapshot "$HOME_DIR")"
@@ -84,6 +87,9 @@ has "$out" 'http://p:1'                    || fail "dry-run의 settings.json 내
 lacks "$out" "rules/python-guidelines.md"  || fail "동일한 파일을 변경으로 언급했습니다."
 lacks "$out" "settings.local.json"         || fail "sync가 제외하는 settings.local.json을 dry-run이 언급했습니다."
 lacks "$out" "unrelated.json"              || fail "관리 밖 파일을 언급했습니다."
+for p in .git/HEAD .git/refs/x skills/s/.git/HEAD .gitignore; do
+    lacks "$out" "$p" || fail "dry-run이 local/의 git 기록 $p 를 언급했습니다."
+done
 lacks "$out" "skills/synced"               || fail "Claude Code 소유 skills/synced를 언급했습니다."
 lacks "$out" "skills/.trash"               || fail "Claude Code 소유 skills/.trash를 언급했습니다."
 
@@ -98,6 +104,9 @@ cmp -s "$H/settings.json" "$TEST_ROOT/s1-merged.json"                  || fail "
 [ ! -e "$H/skills/foo" ]                                                || fail "skills 고아 디렉터리가 정리되지 않았습니다."
 [ ! -e "$H/output-styles/old.md" ]                                      || fail "output-styles 고아 파일이 삭제되지 않았습니다."
 [ "$(cat "$H/unrelated.json")" = "unrelated" ]                          || fail "관리 밖 파일이 손상됐습니다."
+[ ! -e "$H/.git" ] && [ ! -e "$H/.gitignore" ] && [ ! -e "$H/skills/s" ] \
+                                                                        || fail "local/의 git 기록이 ~/.claude로 복사됐습니다."
+! find "$FX/_backup" -path '*.git*' -print -quit | grep -q .            || fail "local/의 git 기록이 백업에 들어갔습니다."
 [ -f "$H/skills/synced/acct/pdf/SKILL.md" ]                             || fail "Claude Code 소유 skills/synced가 삭제됐습니다."
 [ -d "$H/skills/synced/acct/empty" ]                                    || fail "skills/synced 안의 빈 디렉터리가 정리됐습니다."
 [ -f "$H/skills/.trash/old/SKILL.md" ]                                  || fail "Claude Code 소유 skills/.trash가 삭제됐습니다."

@@ -10,10 +10,11 @@ Claude Code를 더 편하게 사용하기 위한 커스텀 skill, rule, 설정�
   - `home/skills/` — 커스텀 skill 정의. 다른 저장소에서 받아 온 skill도 여기 둔다([외부 skill](#외부-skill) 참고).
   - `home/output-styles/` — output style 정의. `rules/`보다 강한 **시스템 프롬프트 층위**에 놓이는 지침이며, 기본값은 `home/settings.json`의 `outputStyle`로 지정한다(아래 참고).
   - `home/settings.json` — Claude Code 설정의 **공통 baseline**(권한·언어·attribution 기본값 등). git에 커밋되며, 머신 종속 값은 여기 두지 않는다.
-- `local/` — **머신 종속 설정을 두는 곳.** `local/*`는 git-ignored라 이 머신에만 적용된다.
+- `local/` — **머신 종속 설정을 두는 곳.** `/local/` 전체가 git-ignored라 이 머신에만 적용된다. 변경 이력이 필요하면 `local/` 안에 자체 git 저장소를 만들어 남긴다([아래 참고](#local-변경-이력)).
   - `local/settings.override.json` — 이 머신에만 적용할 settings.json 값(광범위 권한 등). sync 대상이 아니라 merge 재료로만 쓰인다.
-  - `local/settings.override.json.example` — 위 파일의 커밋용 템플릿(주석 포함). 복사해서 쓴다.
-  - `local/` 일반 파일 오버라이드 — `home/`과 동일한 미러 구조(`local/rules/`, `local/skills/`, 최상위 파일)로 **이 머신에만 쓸 파일**을 둘 수 있다. sync 시 `home/` 적용 뒤 `~/.claude/`로 덮어쓴다. `home/`과 같은 경로가 중복되면 sync가 거부된다(아래 참고). `settings.override.json`·`*.example`·`.synced`는 제외.
+  - `local/` 일반 파일 오버라이드 — `home/`과 동일한 미러 구조(`local/rules/`, `local/skills/`, 최상위 파일)로 **이 머신에만 쓸 파일**을 둘 수 있다. sync 시 `home/` 적용 뒤 `~/.claude/`로 덮어쓴다. `home/`과 같은 경로가 중복되면 sync가 거부된다(아래 참고). `settings.override.json`·`*.example`·`.synced`·`.git`·`.gitignore`는 제외.
+- `local.example/` — `local/`에 둘 파일의 커밋용 템플릿. 복사해서 쓴다.
+  - `local.example/settings.override.json.example` — `local/settings.override.json`의 템플릿(주석 포함).
 - `reference-skills/` — [anthropics/skills](https://github.com/anthropics/skills) submodule(skill 작성 참고용, 수정 금지)
 - `outdated/` — 퇴역한 skill·rule 보관소. **sync 대상 아님.** 퇴역 사유는 [outdated/README.md](./outdated/README.md) 참고.
 - `README.md`(이 문서) — 이 repo 설명. / `AGENTS.md`(= `CLAUDE.md`) — agent 작업 규칙. 둘 다 **sync 대상 아님.**
@@ -24,9 +25,8 @@ Claude Code를 더 편하게 사용하기 위한 커스텀 skill, rule, 설정�
 - `claude-sync-to-home` — `home/` 내용을 `~/.claude/`로 복사. settings.json은 머신 override가 있으면 merge해서 기록한다(아래 참고). **사용자가 명시적으로 지시했을 때만 실행한다.** `rules`·`skills`·`agents`·`output-styles`는 repo가 관리하는 디렉터리라 repo에 없는 파일을 고아로 보고 삭제를 제안한다. 다만 Claude Code가 직접 관리하는 `skills/synced/`(claude.ai 계정 skill 동기화, 2.1.280부터 터미널 세션에도 내려받음)와 `skills/.trash/`는 고아 검사·백업·빈 디렉터리 정리에서 제외한다.
 - `claude-diff-with-home` — `home/`과 `~/.claude/`의 차이 확인. settings.json은 merge 결과를 기준으로 보여준다(= sync하면 무엇이 바뀔지). 실체는 `claude-sync-to-home --dry-run`의 얇은 래퍼라, 무엇이 바뀌는지 계산하는 로직은 `claude-sync-to-home` 한 곳에만 있다(관리 디렉터리 추가 등은 그 파일만 고치면 된다).
 - `claude-merge-settings` — baseline과 override를 deep-merge하는 도구. 위 두 스크립트가 내부적으로 사용한다(`jq` 필요).
-- `local-git` — git-ignored인 `local/`의 변경 이력을 이 클론 안에만 기록하는 git 래퍼. push하지 않는다([아래 참고](#local-변경-이력-local-git)).
 - `tests/settings-merge.sh` — `claude-merge-settings`를 임시 JSON 고정물로 직접 호출해, 중첩 객체 deep-merge·스칼라 override 우선·배열 union(baseline 순서 유지, 중복 제거)·타입 불일치 시 override 승리·무효 override 무시(baseline 그대로)·baseline 오류 시 exit 1을 검증한다.
-- `tests/sync-home.sh` — 임시 HOME과 repo 사본에서 diff/sync를 실행해, dry-run이 아무것도 쓰지 않는지·dry-run이 보고한 항목이 sync에서 그대로 적용되는지·sync 직후 재실행이 멱등한지·무효 override/경로 중복을 거부하는지 검증한다. 실제 `~/.claude`는 건드리지 않는다.
+- `tests/sync-home.sh` — 임시 HOME과 repo 사본에서 diff/sync를 실행해, dry-run이 아무것도 쓰지 않는지·dry-run이 보고한 항목이 sync에서 그대로 적용되는지·sync 직후 재실행이 멱등한지·무효 override/경로 중복을 거부하는지·`local/`의 git 기록을 복사하지 않는지 검증한다. 실제 `~/.claude`는 건드리지 않는다.
 
 ## 작업 흐름
 
@@ -37,7 +37,7 @@ Claude Code를 더 편하게 사용하기 위한 커스텀 skill, rule, 설정�
 
 ## 머신 종속 설정 (local override + merge)
 
-`local/`에는 두 종류의 머신 종속 값을 둔다. 둘 다 `local/*`가 git-ignored라 이 머신에만 적용된다.
+`local/`에는 두 종류의 머신 종속 값을 둔다. 둘 다 `/local/`이 git-ignored라 이 머신에만 적용된다.
 
 **1. settings.json 값 (merge)** — 광범위 권한이나 프록시 환경의 `HTTPS_PROXY`·`NODE_EXTRA_CA_CERTS` 같은 **이 머신에만 필요한 값**은 git에 올리지 않으면서도 **모든 디렉터리에서 전역 적용**되어야 한다. Claude Code에서 전역 적용되는 설정은 `~/.claude/settings.json` 하나뿐이므로(`~/.claude/settings.local.json`은 홈 디렉터리에서 실행할 때만 먹는 함정이다), 공통 설정과 머신 값을 sync 시점에 합쳐서 그 파일에 쓴다.
 
@@ -49,7 +49,7 @@ Claude Code를 더 편하게 사용하기 위한 커스텀 skill, rule, 설정�
 
 **셋업** (`jq` 필요 — 없으면 `apt install jq` / `brew install jq`)
 
-1. `local/settings.override.json.example`을 복사한다.
+1. `local.example/settings.override.json.example`을 복사한다.
 2. **주석을 모두 지우고** 실제 머신 종속 값을 채운다. → strict JSON이어야 한다(`jq`가 JSONC 주석을 못 읽고, `http://...` 값 안의 `//`와도 충돌한다).
 3. `local/settings.override.json`으로 저장한 뒤, `jq . local/settings.override.json`으로 strict JSON인지 검증한다. (이 파일은 git-ignored라 커밋되지 않는다)
 
@@ -60,28 +60,24 @@ Claude Code를 더 편하게 사용하기 위한 커스텀 skill, rule, 설정�
 - override가 **없으면** settings.json은 그냥 baseline 그대로 복사된다.
 - `claude-diff-with-home`은 merge 결과를 기준으로 diff를 보여주므로, sync 전에 실제 반영될 내용을 확인할 수 있다.
 
-> 머신 종속 실제 값은 `local/`에만 두고 **절대 커밋하지 말 것.** 루트 `.gitignore`가 `local/*`를 무시하고 `*.example` 템플릿만 추적한다.
+> 머신 종속 실제 값은 `local/`에만 두고 **절대 이 repo에 커밋하지 말 것.** 루트 `.gitignore`가 `/local/` 전체를 무시하고, 템플릿은 `local.example/`에서 추적한다.
 
-### `local/` 변경 이력 (`local-git`)
+### `local/` 변경 이력
 
-`local/`은 이 repo의 git에서 제외되지만, 변경 이력은 남기고 싶을 때가 있다. `./local-git`은 `local/`만 따로 기록하는 **이 클론 전용 git 저장소**를 다룬다. push하지 않으며, 기록은 이 머신의 이 클론 안에만 남는다.
+`local/`은 이 repo의 git에서 제외되지만, 변경 이력은 남기고 싶을 때가 있다. 이때는 `local/` 안에 **이 머신 전용 git 저장소**를 만들어 일반 git 명령으로 기록한다.
 
-- **구조**: bare 저장소를 이 클론의 git 디렉터리 안(`<git-dir>/local.git`)에 두고, 작업 트리로 `local/`을 지정한다. 일반 클론이면 `.git/local.git`, meta-repo의 submodule이면 `.git/modules/claude-config/local.git`이 된다.
-- **`local/` 안에 `git init`하지 않는 이유**: `claude-sync-to-home`은 `local/`의 일반 파일을 `~/.claude/`로 복사하므로 `local/.git`도 함께 복사된다. 또 이 repo가 추적하는 `local/*.example`과 같은 폴더에 중첩 저장소가 생겨 두 저장소가 충돌한다.
-- **push 차단**: remote를 두지 않는다. 래퍼가 `push`·`remote`·`fetch`·`pull` 같은 명령을 거부하고, `init`이 만드는 `pre-push` hook도 push를 막는다.
-- **`clean`·`stash` 차단**: `clean`은 커밋하지 않은 파일을 지우고, 그 파일은 기록에 없으니 되살릴 수 없다. `-x`를 붙이면 `info/exclude`를 무시해 `*.example`까지 지운다. `stash`는 이 용도에 쓸 일이 없어 함께 막는다. `restore`·`checkout`·`reset`은 이전 상태로 되돌리는 수단이라 허용한다. 다만 커밋하지 않은 변경을 덮어쓸 수 있으므로 먼저 `snapshot`을 찍는다.
-- **명령 검사의 한계**: 래퍼는 첫 인자만 검사하므로 `-c k=v push`처럼 전역 옵션을 앞에 붙이면 통과한다. push는 `pre-push` hook이 한 번 더 막지만, `clean`·`stash`에는 이런 이중 장치가 없다.
-- **`snapshot [메시지]`**: `add -A`와 `commit`을 한 번에 실행한다. 메시지를 생략하면 `snapshot <KST 시각>`(예: `snapshot 2026-12-07 14:30:00 KST`)을 쓴다. 바뀐 파일이 없으면 `변경 없음`을 출력하고 종료 코드 0으로 끝난다.
-- **`*.example` 제외**: 템플릿은 이 repo가 이미 추적하므로 로컬 기록에서는 뺀다(`init`이 `info/exclude`에 등록).
-- **주의**: 기록은 클론마다 따로 생긴다. 클론을 지우거나 새로 받으면 이전 기록은 따라오지 않는다. 새 클론에서는 `init`부터 다시 시작한다.
+- **sync 제외**: `claude-sync-to-home`은 `local/`의 `.git`(어느 깊이든)과 최상위 `.gitignore`를 `~/.claude/`로 복사하지 않는다. 하나라도 복사되면 `~/.claude` 전체가 git 저장소가 되므로, `tests/sync-home.sh`가 이 제외를 검증한다.
+- **템플릿 분리**: 템플릿은 `local.example/`에 두므로 바깥 repo와 `local/` 저장소가 같은 파일을 추적하지 않는다.
+- **push 금지**: `local/`에는 머신 종속 값이 들어 있으므로 remote를 두지 않는다.
+- **바깥 `git clean`**: `local/`에 저장소를 만들었다면 중첩 저장소로 취급되어, 바깥 repo에서 `git clean -fdx`를 실행해도 `-ff` 없이는 지워지지 않는다. 저장소가 없으면 `local/`의 파일은 지워진다.
+- **주의**: 이력이 `local/.git`에 있으므로 `local/`을 지우면 이력도 함께 사라진다.
+- **저장소 확인**: `local/`에 저장소를 만들지 않은 상태에서 `git -C local ...`을 실행하면 바깥 repo에 명령이 적용된다. `git -C local rev-parse --show-toplevel`이 `local/` 경로를 출력하는지 먼저 확인한다.
 
 ```bash
-./local-git init                 # 클론마다 한 번
-./local-git status
-./local-git snapshot             # 메시지: snapshot <KST 시각>
-./local-git snapshot "설명"      # add -A + commit -m "설명"
-./local-git log --oneline
-./local-git restore --source=<커밋> -- <파일>  # 이전 상태로 되돌리기
+git init local                   # 머신마다 한 번
+git -C local add -A && git -C local commit -m "설명"
+git -C local log --oneline
+git -C local restore --source=<커밋> -- <파일>  # 이전 상태로 되돌리기
 ```
 
 ## 규칙 로딩 (`home/rules/`)

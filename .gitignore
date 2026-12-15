@@ -7,7 +7,6 @@ __pycache__/
 # Backup area (not synced)
 _backup
 
-# Machine-specific area: ignore everything in local/, commit only the *.example
-# templates. New real-value files under local/ are then ignored automatically.
-local/*
-!local/*.example
+# Machine-specific area: real values live in local/ (with its own local-only git
+# history); committed templates live in local.example/.
+/local/
