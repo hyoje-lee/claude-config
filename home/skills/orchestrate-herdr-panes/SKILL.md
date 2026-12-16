@@ -26,7 +26,7 @@ Invoking this skill turns on orchestration mode for the rest of the session.
 - **Delegated approval**: when the user tells you to approve plans yourself, at invocation or later, approval is delegated until the user asks you to ask again. See "Get approval" in step 2 for what you may approve.
 - **State line**: start every plan and final report with `Orchestration: on · backend <name> · panes <yes|no> · layout <yes|no> · approval <ask|delegated>`, so the mode, backend, layout, and approval setting survive context compaction.
 - **Changing backend**: when the user names another backend, load its file and use it for units not yet started.
-- **Off**: when the user asks to stop orchestrating, stop and remove any workers and worktrees you still own (step 6), then confirm the mode is off.
+- **Off**: when the user asks to stop orchestrating, handle the workers and worktrees you still own as step 6 says (ask unless the user already said), then confirm the mode is off.
 
 ## Backends
 
@@ -78,7 +78,9 @@ For each unit, state:
 - who does it: a worker chosen by the backend's selection rules, or you,
 - dependencies on other units (run dependent units only after the units they depend on are verified).
 
-Keep units small enough that one worker can finish without coordinating with another, and make units that run at the same time touch disjoint files. Run at most 3 workers at once.
+Keep units small enough that one worker can finish without coordinating with another, and make units that run at the same time touch disjoint files.
+
+Run up to 3 workers at once by default. Run more only when the plan has more independent units than that and running them in parallel saves more than it costs: each extra worker is a full agent session, and you verify every result yourself. State the number and the reason in the plan.
 
 ### Get approval
 
@@ -90,7 +92,8 @@ Show the plan, including the state line, any uncommitted changes, the pane layou
   - overlaps the user's uncommitted changes;
   - touches secrets, credentials, or permission settings;
   - has effects outside the machine (push, deploy, publish, external services);
-  - hands off to another backend or uses a worker more expensive than the backend's default.
+  - hands off to another backend or uses a worker more expensive than the backend's default;
+  - runs more than 3 workers at once.
 
   For a risky plan, ask the user even with delegated approval. The same applies to a scope change mid-run: ask before widening a unit's scope.
 
@@ -129,19 +132,44 @@ A backend that creates worktrees itself sets `$wt` and `$branch` from what it re
 
 While planning (step 2), decide how this tab's panes will be arranged for the number of workers that will run at once, so the user can tell them apart at a glance. Default layout:
 
-- This session (the orchestrator) is a left column of about one third of the tab's width.
-- Workers fill the right column, stacked top to bottom as rows of equal height, in the plan's unit order.
+- This session (the orchestrator) is the left column.
+- Workers fill the right column, stacked top to bottom, in the plan's unit order.
 - With one worker, the right column holds only that worker.
 
-The user's preference overrides this default. Show the chosen layout in the plan in one line, as part of the plan the user approves.
+`herdr-app` has no command that sizes panes, so each split is even: the left column takes half the tab's width. Say so in the plan; the user can drag the divider. The user's preference overrides this default. Show the chosen layout in the plan in one line, as part of the plan the user approves.
 
-With `layout yes`, apply the layout with `herdr-app` as each worker's pane opens, and keep it when a worker is replaced or removed. If `herdr-app` cannot produce part of the layout, use the closest arrangement it supports and say so in one line. With `layout no`, skip this and say once in the plan that panes keep Herdr's default placement.
+With `layout yes`, do not let Herdr place workers: a worker launched with the `herdr.space`/`herdr.tab` labels is split to the right of the last pane, so workers line up as columns. Start each worker without those labels instead, then attach it where it belongs (see "Start workers"). Three facts shape how you attach:
+
+- `terminal.keep --place` splits the focused pane in half, so focus the target pane in the same command line, right before it.
+- Always splitting the lowest pane halves each new row (1/2, 1/4, 1/8, ...), and from about five workers the last rows are too small to see. Split the column by halves instead, keeping the plan's order: the pane of the first unit of a group below it splits off the second half of the group, and each half repeats this. Rows then differ by at most a factor of two.
+- Herdr may not know a terminal yet right after `hc run`, and the attach then fails. Retry it briefly.
+
+Start every worker of the batch first, then attach them all with the script that ships with this skill, which handles all three (if `${CLAUDE_SKILL_DIR}` reads as a placeholder, use `~/.claude/skills/orchestrate-herdr-panes/scripts/attach-workers.sh`):
+
+```sh
+bash ${CLAUDE_SKILL_DIR}/scripts/attach-workers.sh <units in plan order>
+```
+
+It prints one line per attach, returns focus to this session, and exits 1 if any attach failed. Attaching also labels the terminal for this tab.
+
+To attach a single worker later, use the same two commands the script uses, with terminal addresses (`hc get <unit> --json | jq -r .address`), and check that the reply's `tab` is this tab; retry after half a second if it is not:
+
+```sh
+herdr-app do pane.focus --terminal <target address> && herdr-app do terminal.keep --terminal <worker address> --place <right|down>
+herdr-app do pane.focus --terminal "$HC_TERMINAL_ID"
+```
+
+To replace a worker, attach the new one `down` from the old one's pane, then remove the old one, so the new pane takes its place. A unit started after the batch goes `down` from the last worker in plan order that is still shown, or `right` of the orchestrator if none is. If an attach fails, use the closest arrangement that works and say so in one line. With `layout no`, launch workers with the labels and say once in the plan that panes keep Herdr's default placement.
 
 ### Start workers
 
-Write each brief from [references/brief-template.md](references/brief-template.md), then start the worker with its brief in the same `run` call so it opens as a split pane in this tab:
+Write each brief from [references/brief-template.md](references/brief-template.md), then start the worker with its brief in the same `run` call:
 
 ```sh
+# layout yes: start without labels; once the batch has started, attach its panes ("Plan the layout").
+hc run --bg --name <unit> --cwd "$wt" <worker command> "<brief>"
+
+# layout no: the labels open it as a split pane in this tab, placed by Herdr.
 hc run --bg --name <unit> --cwd "$wt" \
   --label herdr.space=<space> --label herdr.tab=<tab> \
   <worker command> "<brief>"
@@ -200,7 +228,7 @@ For each finished unit that changes files:
 3. Run the unit's verification command yourself and read the output (in the background if it is slow; see step 4).
 4. If anything fails, send concrete feedback to the same worker and re-arm the waiter. After 2 failed rounds on the same unit, stop that unit and report the blocker to the user.
 
-## 6. Integrate, clean up, and report
+## 6. Integrate, report, and clean up
 
 - Bring each verified unit that changes files into the main checkout as an uncommitted change. Limit both commands to the unit's scope paths: the worker may have staged other files in its worktree, and build or test artifacts must stay out.
   ```sh
@@ -209,8 +237,21 @@ For each finished unit that changes files:
   ```
   Plain `git apply` changes only the working tree and leaves the main index untouched (new files show as untracked). If the main checkout already has uncommitted changes in the same files, or the patch does not apply cleanly, stop and ask the user.
 - After integration, run the repository's overall checks once in the main checkout (in the background if they are slow; see step 4).
-- Stop and remove every worker you started with `hc kill <unit>; hc rm <unit>`, which also closes its pane. Remove any `<unit>-check` terminals the same way, and stop the background waiter if it is still running.
-- For each unit with a non-empty `$branch`, remove its worktree and branch with the unit's own values, never a name rebuilt from the unit name:
+- Remove your `<unit>-check` terminals with `hc kill <unit>-check; hc rm <unit>-check`, and stop the background waiter once no worker is working.
+- Report per unit, after the state line: what changed, how you verified it, and any remaining risk. Do not commit, push, or sync; if the user wants a commit, hand off to the git-commit-message skill.
+
+### Keep workers until the user agrees to remove them
+
+A finished worker stays useful: the user can read its pane, and it can take a follow-up in the same scope without starting cold. So do not remove workers or their worktrees when a unit is verified or a turn ends.
+
+- Keep every worker, its worktree, and its report files until all units of the plan are done. An idle worker does not count toward the number of workers running at once.
+- In the final report, list the workers still open and ask in one line whether to remove them. Remove them only when the user agrees, or when the user asks at any time. If the user wants to keep some, remove only the rest.
+- When the user asks to stop orchestrating, ask the same question unless the user already said what to do with the workers.
+
+To remove a unit's worker, run the steps below with that unit's own values:
+
+- Stop and remove the worker with `hc kill <unit>; hc rm <unit>`, which also closes its pane.
+- If its `$branch` is not empty, remove its worktree and branch, never with a name rebuilt from the unit name:
   ```sh
   git -C "$repo" worktree remove --force "$wt"
   git -C "$repo" branch -D "$branch"
@@ -221,11 +262,10 @@ For each finished unit that changes files:
   rmdir "$root" 2>/dev/null; rmdir "$(dirname "$root")" 2>/dev/null; true
   ```
   `rmdir` removes only empty directories, so a worktree kept for inspection stays.
-- Report per unit, after the state line: what changed, how you verified it, and any remaining risk. Do not commit, push, or sync; if the user wants a commit, hand off to the git-commit-message skill.
 
 ## Rules
 
 - Do not let workers start other agents, commit, push, sync, or edit files outside their scope.
 - Workers run interactively, never in one-shot print modes, so they stay watchable and available for another turn.
-- Use `herdr-app` only to arrange the panes of this tab for the current plan; never change other spaces or tabs, Herdr settings, or mods with it. Panes join this tab through the `herdr.space` and `herdr.tab` labels.
-- Do not leave workers or worktrees behind when you finish or abandon the work.
+- Use `herdr-app` only to arrange the panes of this tab for the current plan; never change other spaces or tabs, Herdr settings, or mods with it. Panes join this tab through `terminal.keep` (`layout yes`) or the `herdr.space` and `herdr.tab` labels (`layout no`).
+- Do not remove workers or worktrees before the user agrees (step 6). Once the user agrees or asks, remove every one they named, and leave none behind.
