@@ -24,7 +24,7 @@ Invoking this skill turns on orchestration mode for the rest of the session.
 - **Without a task**: do step 1, report the mode in one line, and wait for the next request.
 - **While on**: run every work request through step 2's delegation decision, whether it changes files or needs substantial investigation or review, then continue with steps 3–6 for the units you delegate. Answer simple questions and discussion directly. When step 2 finds nothing worth delegating, do the work yourself as you would without this skill, and say so in one line.
 - **Delegated approval**: when the user tells you to approve plans yourself, at invocation or later, approval is delegated until the user asks you to ask again. See "Get approval" in step 2 for what you may approve.
-- **State line**: start every plan and final report with `Orchestration: on · backend <name> · panes <yes|no> · layout <yes|no> · approval <ask|delegated>`, so the mode, backend, layout, and approval setting survive context compaction.
+- **State line**: start every plan and final report with `Orchestration: on · backend <name> · panes <yes|no> · layout <app|doc|no> · approval <ask|delegated>`, so the mode, backend, layout, and approval setting survive context compaction.
 - **Changing backend**: when the user names another backend, load its file and use it for units not yet started.
 - **Off**: when the user asks to stop orchestrating, handle the workers and worktrees you still own as step 6 says (ask unless the user already said), then confirm the mode is off.
 
@@ -52,7 +52,10 @@ Handing a unit to another backend changes the worker, so announce it and get the
 - Panes are available when `$HC_TERMINAL_ID` is set and this terminal has both Herdr labels:
   `hc get "$HC_TERMINAL_ID" | jq -r '.labels["herdr.space"], .labels["herdr.tab"]'`
   Before the first hc command in the session, run `hc --skill` and follow it; this skill only adds orchestration rules on top of it. If panes are not available, follow the backend's failure handling for that case.
-- Pane layout is available when panes are available and `command -v herdr-app` succeeds. If it is, run `herdr-app --skill` once before the first layout change and use only the layout commands it documents. If it is not, set `layout no`: workers still open as panes, placed by Herdr's default.
+- When panes are available, set the layout mode by the first rule that applies:
+  - `layout app`: `command -v herdr-app` succeeds. Run `herdr-app --skill` once before the first layout change and use only the layout commands it documents.
+  - `layout doc`: this machine has no `herdr-app`, for example because the Herdr window runs on another computer and connects to this machine's core, but `bash ${CLAUDE_SKILL_DIR}/scripts/arrange-workers-doc.sh --check` succeeds (if `${CLAUDE_SKILL_DIR}` reads as a placeholder, use `~/.claude/skills/orchestrate-herdr-panes/scripts/arrange-workers-doc.sh`). The core then holds this tab's layout, and the script arranges panes by rewriting it.
+  - `layout no`: neither applies. Workers still open as panes, placed by Herdr's default.
 
 ## 2. Plan and get approval
 
@@ -136,9 +139,9 @@ While planning (step 2), decide how this tab's panes will be arranged for the nu
 - Workers fill the right column, stacked top to bottom, in the plan's unit order.
 - With one worker, the right column holds only that worker.
 
-`herdr-app` has no command that sizes panes, so each split is even: the left column takes half the tab's width. Say so in the plan; the user can drag the divider. The user's preference overrides this default. Show the chosen layout in the plan in one line, as part of the plan the user approves.
+With `layout app`, `herdr-app` has no command that sizes panes, so each split is even: the left column takes half the tab's width. With `layout doc`, the left column takes half by default (`--left` sets its share) and the workers get equal heights. Say so in the plan; the user can drag the divider. The user's preference overrides this default. Show the chosen layout in the plan in one line, as part of the plan the user approves.
 
-With `layout yes`, do not let Herdr place workers: a worker launched with the `herdr.space`/`herdr.tab` labels is split to the right of the last pane, so workers line up as columns. Start each worker without those labels instead, then attach it where it belongs (see "Start workers"). Three facts shape how you attach:
+With `layout app`, do not let Herdr place workers: a worker launched with the `herdr.space`/`herdr.tab` labels is split to the right of the last pane, so workers line up as columns. Start each worker without those labels instead, then attach it where it belongs (see "Start workers"). Three facts shape how you attach:
 
 - `terminal.keep --place` splits the focused pane in half, so focus the target pane in the same command line, right before it.
 - Always splitting the lowest pane halves each new row (1/2, 1/4, 1/8, ...), and from about five workers the last rows are too small to see. Split the column by halves instead, keeping the plan's order: the pane of the first unit of a group below it splits off the second half of the group, and each half repeats this. Rows then differ by at most a factor of two.
@@ -159,17 +162,28 @@ herdr-app do pane.focus --terminal <target address> && herdr-app do terminal.kee
 herdr-app do pane.focus --terminal "$HC_TERMINAL_ID"
 ```
 
-To replace a worker, attach the new one `down` from the old one's pane, then remove the old one, so the new pane takes its place. A unit started after the batch goes `down` from the last worker in plan order that is still shown, or `right` of the orchestrator if none is. If an attach fails, use the closest arrangement that works and say so in one line. With `layout no`, launch workers with the labels and say once in the plan that panes keep Herdr's default placement.
+To replace a worker, attach the new one `down` from the old one's pane, then remove the old one, so the new pane takes its place. A unit started after the batch goes `down` from the last worker in plan order that is still shown, or `right` of the orchestrator if none is. If an attach fails, use the closest arrangement that works and say so in one line.
+
+With `layout doc`, launch workers with the labels. Herdr places each one by halving the last pane, so they first appear as ever narrower columns. Once every worker of the batch has started, rearrange the tab with the other script that ships with this skill:
+
+```sh
+bash ${CLAUDE_SKILL_DIR}/scripts/arrange-workers-doc.sh [--left <share>] <units in plan order>
+```
+
+It waits until Herdr shows every listed worker in this tab, then rewrites only this tab's layout: panes not listed stay on the left, and the listed workers form the right column, top to bottom. It prints one line and exits 0 on success. If the document does not have the shape the script expects, it changes nothing and exits 1; keep Herdr's placement and say so in one line. Each run arranges only the workers it lists, so always pass every worker that should be in the right column, in plan order, including those from earlier batches. To add a unit later, start it with the labels and run the script with the full list. To replace a worker, start the new one, run the script with the new one in the old one's place, remove the old one, then run the script once more so the rows are even again.
+
+With `layout no`, launch workers with the labels and say once in the plan that panes keep Herdr's default placement.
 
 ### Start workers
 
 Write each brief from [references/brief-template.md](references/brief-template.md), then start the worker with its brief in the same `run` call:
 
 ```sh
-# layout yes: start without labels; once the batch has started, attach its panes ("Plan the layout").
+# layout app: start without labels; once the batch has started, attach its panes ("Plan the layout").
 hc run --bg --name <unit> --cwd "$wt" <worker command> "<brief>"
 
-# layout no: the labels open it as a split pane in this tab, placed by Herdr.
+# layout doc or no: the labels open it as a split pane in this tab, placed by Herdr.
+# With layout doc, rearrange the batch once it has started ("Plan the layout").
 hc run --bg --name <unit> --cwd "$wt" \
   --label herdr.space=<space> --label herdr.tab=<tab> \
   <worker command> "<brief>"
@@ -267,5 +281,5 @@ To remove a unit's worker, run the steps below with that unit's own values:
 
 - Do not let workers start other agents, commit, push, sync, or edit files outside their scope.
 - Workers run interactively, never in one-shot print modes, so they stay watchable and available for another turn.
-- Use `herdr-app` only to arrange the panes of this tab for the current plan; never change other spaces or tabs, Herdr settings, or mods with it. Panes join this tab through `terminal.keep` (`layout yes`) or the `herdr.space` and `herdr.tab` labels (`layout no`).
+- Use `herdr-app` only to arrange the panes of this tab for the current plan; never change other spaces or tabs, Herdr settings, or mods with it. Write the core's `herdr-app` document only through `arrange-workers-doc.sh`. Panes join this tab through `terminal.keep` (`layout app`) or the `herdr.space` and `herdr.tab` labels (`layout doc` and `layout no`).
 - Do not remove workers or worktrees before the user agrees (step 6). Once the user agrees or asks, remove every one they named, and leave none behind.
