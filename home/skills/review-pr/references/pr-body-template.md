@@ -1,11 +1,7 @@
 <!--
-Default PR body template, used only when the repository has no PR template of
-its own. Fill each section from the review and the diff, and keep it short.
-Drop sections that genuinely do not apply rather than leaving them empty. Do not
-fabricate ticket IDs or links.
-Translate headings and prose into the user's explicitly requested language; if
-no language is specified, use the user's preferred language. Keep file paths,
-code identifiers, commands, and links unchanged.
+Used only when the repository has no PR template of its own. Drop sections that
+do not apply. Translate headings and prose into the review's language; keep
+paths, identifiers, commands, and links unchanged.
 -->
 
 ## Summary
@@ -14,7 +10,7 @@ code identifiers, commands, and links unchanged.
 
 ## Changed files
 
-<!-- Group the changed files; one line per file or group explaining why it changed. -->
+<!-- One line per file or group explaining why it changed. -->
 
 ## Testing
 
@@ -22,4 +18,4 @@ code identifiers, commands, and links unchanged.
 
 ## Risk
 
-<!-- Migrations, feature flags, compatibility, or rollout order. Omit if none. -->
+<!-- Migrations, feature flags, compatibility, or rollout order. -->

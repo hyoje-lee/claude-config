@@ -1,58 +1,17 @@
 # Report Format
 
-Default to a code-review response, not a PR summary.
+1. **Findings**, first and ordered by severity, one bullet each. Explain the
+   impact, not just the symptom, and suggest the smallest fix. If no exact line
+   fits, cite the function or nearest hunk. If a finding is uncertain, say what
+   assumption it depends on.
 
-## Structure
+   ```markdown
+   - High — `path/to/file.ext:123`: The change does X, which can cause Y when Z happens. Suggestion: do A instead.
+   ```
 
-### Findings
+2. **Open questions / assumptions**, only when a conclusion depends on missing context.
+3. **Change summary**, optional and short.
+4. **Verdict**: `Approve`, `Comment`, or `Request changes`, plus one sentence explaining why.
 
-List the actionable issues first, ordered by severity.
-
-Use one bullet per finding:
-
-```markdown
-- High — `path/to/file.ext:123`: The change does X, which can cause Y when Z happens. Suggestion: do A instead.
-```
-
-Rules:
-
-- Include file path and line number when available
-- If an exact line is not practical, cite the function, block, or nearest hunk
-- Explain the impact, not just the symptom
-- Suggest the smallest fix that would address the issue
-
-### Open Questions Or Assumptions
-
-Include this section only when a conclusion depends on missing context.
-
-```markdown
-Open questions / assumptions:
-- I assumed the migration runs before old workers are drained. If that is guaranteed, the compatibility risk is lower.
-```
-
-### Change Summary
-
-Optional. Keep it short. Use this only after the findings.
-
-### Verdict
-
-Close with one of:
-
-- `Approve`
-- `Comment`
-- `Request changes`
-
-Add one sentence explaining why.
-
-## No-Finding Case
-
-If no material issues are found, say so explicitly:
-
-```markdown
-No material findings.
-
-Residual risk:
-- The change is lightly tested around retry behavior.
-```
-
-Do not pad the response with low-value praise or style notes just to avoid an empty findings list.
+If there are no material issues, write `No material findings.` followed by any
+residual risk, such as thin test coverage. Do not pad with praise or style notes.

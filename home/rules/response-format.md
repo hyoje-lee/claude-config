@@ -2,7 +2,7 @@
 
 ## 1. Explain Before Editing
 
-Before starting a set of file edits, briefly explain **what** you will change and **why**. Do this once per coherent change, not before every individual edit.
+Before starting a set of file edits, briefly explain what you will change and why, once per coherent change rather than before every edit.
 
 ## 2. Document Output Language
 

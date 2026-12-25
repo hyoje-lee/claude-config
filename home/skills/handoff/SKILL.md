@@ -6,49 +6,31 @@ disable-model-invocation: true
 
 # Handoff
 
-## Purpose
+Write a file from which a fresh session, possibly a different coding agent, can continue the work without the original conversation.
 
-Create a durable recovery artifact so a fresh session — another Claude instance or a different coding agent — can reproduce the work's intent, decisions, verified state, constraints, and next actions without access to the original session.
+## Path
 
-A handoff complements session resume or compaction; it does not replace an intact original session. Its distinct value is to preserve session-only context in a tool-neutral, project-local file and anchor that context to the live state of the work.
-
-## Storage Convention
-
-Handoffs live in the **project root's** `.handoffs/` directory, shared across coding agents:
+In the project root, not `~/.claude/`; other agents share the folder with their own prefix (e.g. `codex-handoff-*.md`):
 
 ```
 .handoffs/YYMMDD-{task-slug}/claude-handoff-YYYY-MM-DD-HHMMSS.md
 ```
 
-- `YYMMDD` (folder date) — KST: `TZ='Asia/Seoul' date +"%y%m%d"`
-- `{task-slug}` — task name from the conversation, lowercase, hyphens for spaces
-- `claude-` filename prefix identifies the author, so handoffs from other agents (e.g. `codex-handoff-*.md`) can share the same task folder
-- Timestamp — KST: `TZ='Asia/Seoul' date +"%Y-%m-%d-%H%M%S"`. If the exact filename already exists, append `-2`, `-3`, ...
-- Do not save under `~/.claude/` (global folder). The project-level `.handoffs/` keeps handoffs project-specific, out of auto-loaded context, and git-trackable when desired.
+- `{task-slug}`: lowercase, hyphenated task name
+- Dates are KST: `TZ='Asia/Seoul' date +"%y%m%d"` for the folder, `TZ='Asia/Seoul' date +"%Y-%m-%d-%H%M%S"` for the file. If the filename exists, append `-2`, `-3`, ...
 
 ## Workflow
 
-1. **Check existing handoffs** (when continuing work): search any date-prefixed folder for the task — `ls -dt .handoffs/*-{task-slug} 2>/dev/null | head -5`. Read the most recent handoff file **regardless of author prefix** and integrate any still-relevant context so the new handoff remains self-contained. Reference the previous file for provenance, but do not require the next agent to follow a chain of handoffs.
-2. **Recover the session's intent and classify what you know**:
-   - State the user's goal and concrete success criteria.
-   - Preserve explicit constraints, preferences, approval gates, and "do not" instructions. Use the user's exact wording when paraphrasing could change the meaning.
-   - Record decisions with their rationale, plus rejected or deferred alternatives and why they were not chosen.
-   - Capture discoveries, failed approaches, and other context that exists only in the conversation rather than the repository.
-   - Mark each claim as **verified state** (directly observed in files, Git state, command output, or an authoritative source), a **user/session decision** (explicitly stated or agreed in the conversation), an **inference or assumption** (plausible but not confirmed; say what would verify it), or an **open question** (requires the user, another agent, or a future check).
-3. **Verify the live state before writing**:
-   - Identify the workspace/repository root and, when applicable, the current branch and `HEAD`.
-   - Inspect the current worktree state and relevant diffs; distinguish staged, unstaged, untracked, and committed work when that distinction matters.
-   - Confirm that referenced files and paths still exist.
-   - Record the exact validation commands already run and their observed results. Re-run only safe, relevant checks when needed to avoid recording stale claims.
-   - Do not mutate, sync, commit, or otherwise change the work merely to prepare the handoff.
-4. **Create the handoff file** at the path above, following [references/handoff-template.md](references/handoff-template.md). This session's ID is `${CLAUDE_SESSION_ID}`; if that still reads as a placeholder, read the `CODEX_THREAD_ID` environment variable instead. Record the ID as the source session so a later session can look up details the handoff left out, or write "not recorded" if neither gives one. The handoff must still stand alone without it.
-5. **Audit for resumability**: assume the reader cannot see the original conversation. Confirm that the file alone explains what the user wants, what is true now, why key decisions were made, what must not be done, what remains uncertain, and exactly how to continue and verify the next action.
-6. **Report back**: give the user the file path and a brief overview of what was captured.
+1. **Merge earlier handoffs**: when continuing a task, find its folders under any date (`ls -dt .handoffs/*-{task-slug}`), read the most recent handoff from any author, and carry over what still matters. The reader must not have to follow a chain of handoffs.
+2. **Verify the live state**: check branch, `HEAD`, worktree, and referenced paths now rather than from memory, and re-run safe checks whose recorded results may be stale. Do not change the work (edit, sync, commit) to prepare the handoff.
+3. **Write the file** following [references/handoff-template.md](references/handoff-template.md). The source session ID is `${CLAUDE_SESSION_ID}`; if that still reads as a placeholder, use the `CODEX_THREAD_ID` environment variable, else write "not recorded".
+4. **Reread it as someone who never saw the conversation**, fill the gaps, then give the user the path and a brief overview.
 
-## Best Practices
+## Content rules
 
-- **Optimize for recovery, not minimum length**: include all continuation-critical context. Longer is preferable to omitting a constraint, rationale, failed path, or state detail that the next agent would otherwise have to rediscover. Remove repetition only when it adds no information.
-- **Preserve what the repository cannot**: prioritize user intent, decision rationale, rejected alternatives, approval boundaries, and lessons from failed attempts. Link to repository documentation instead of copying it unless its current implication is itself important.
-- **Use stable anchors**: exact file paths, symbols, commit IDs, commands, and observed results. Do not rely on volatile line numbers or conversational references such as "the previous option" without restating them.
-- **Write tool-neutral**: the reader may not be a Claude instance. Avoid instructions that only work in this tool.
-- **Match the user's language**: write the handoff in the user's explicitly requested language; if no language is specified, write it in the user's preferred language.
+- Completeness beats brevity. Prioritize what the repository cannot show: user intent, constraints, decision rationale, rejected alternatives, approval gates, failed attempts. Link to repository documents instead of copying them.
+- Keep verified state, user decisions, assumptions, and open questions distinguishable. Never present an assumption as current state.
+- Quote the user where paraphrasing could change the meaning.
+- Anchor claims to paths, symbols, commit IDs, exact commands, and observed results, not line numbers.
+- Keep instructions tool-neutral.
+- Write headings and prose in the language the user requested, otherwise the user's preferred language; leave paths, identifiers, and commands unchanged.

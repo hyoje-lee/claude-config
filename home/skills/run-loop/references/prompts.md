@@ -1,6 +1,6 @@
 # Subagent Prompts
 
-Each reader has no access to this conversation. Fill the `<...>` fields with full text. A path is acceptable only for material that is too long to paste and that the reader can open from the repository root, such as the change-set diff. Write the prompt in English or the user's language; ask for reports in the user's language.
+Fill the `<...>` fields with full text; use a path only for material too long to paste that the reader can open from the repository root, such as the change-set diff. Ask for reports in the user's language.
 
 ## Slice
 
@@ -28,9 +28,9 @@ Report:
 3. Anything left undone, blocked, or uncertain, and why.
 ```
 
-Fill `<how to run them>` with the line for the slice's runner. The two cannot be merged: each one breaks the other runner.
+Fill `<how to run them>` with the line for the slice's runner; each line breaks the other runner.
 
-- `agent`: "Run them from the repository root. Your shell may not start there, so prefix each command with `cd <repository root> && `." Write the real absolute path in place of `<repository root>`; the worker receives this sentence as it stands.
+- `agent`: "Run them from the repository root. Your shell may not start there, so prefix each command with `cd <repository root> && `." Write the real absolute path in place of `<repository root>`.
 - `claude-cli`: "Your shell already starts in the repository root. Run each command exactly as written and on its own: no `cd`, pipes, redirects, or chained commands, because any other form is denied."
 
 ## Plan Review
@@ -58,8 +58,6 @@ Report each problem with the item ID it concerns, why it matters, and a concrete
 ```
 
 ## Gate Check
-
-For a 5-a gate that is a checklist item rather than a command.
 
 ```text
 You are running one gate on work you did not do. Do not change anything inside the repository. <scratch rule: see Read-Only Variants> Do not read anything under .loop/ except the paths given below.
@@ -98,11 +96,9 @@ Report:
 4. Notes: observations that should not block acceptance, such as style remarks or follow-up ideas.
 ```
 
-The orchestrator routes this report as SKILL.md [5-b] step 4 describes: a violated item goes back to implementation, and a finding with "none" as its spec item is a spec gap.
-
 ## Read-Only Variants
 
-Fill `<scratch rule>` in the plan-review, gate-check, and review prompts with the line for the role's runner. An `agent` worker can write anywhere, so it is told where to do so; a `claude-cli` worker cannot write or run programs, so telling it to copy files only produces denied calls.
+Fill `<scratch rule>` in the plan-review, gate-check, and review prompts with the line for the role's runner.
 
 - `agent`: "If you need to run, build, or mutate something, copy only the files you need to a temporary directory outside the repository, work there, and name that directory in your report. Never copy .env* or credential files."
 - `claude-cli`: "You cannot write files or run programs here: you can read files and run `git diff`, `git log`, and `git show`. Judge from what you can read, and report anything you could not confirm without running it as not checked."

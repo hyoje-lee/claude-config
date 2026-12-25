@@ -1,12 +1,6 @@
 # Saved Independent Review Template
 
-Use this template only when the user explicitly asks to save, record, document, or write the review. Create:
-
-```text
-.reviews/YYMMDD-{topic-slug}/claude-review-YYYY-MM-DD-HHMMSS.md
-```
-
-Translate headings and prose into the user's explicitly requested language; otherwise use the user's preferred language. Keep paths, identifiers, commands, conventional severity labels, and source URLs unchanged.
+Translate headings and prose into the review's language. Keep paths, identifiers, commands, severity labels, and URLs unchanged. A reader without access to the conversation must be able to follow the saved review.
 
 ```markdown
 # [Subject] — INDEPENDENT REVIEW
@@ -15,42 +9,32 @@ Translate headings and prose into the user's explicitly requested language; othe
 
 - **Reviewing agent**: claude
 - **Created**: YYYY-MM-DD HH:MM KST
-- **Subject**: [material, work product, question, state, or decision reviewed]
-- **Review request**: [what the user asked the reviewer to determine]
-- **Inputs**: [pasted response, paths, URLs, commit or diff range, or other identifiers]
+- **Subject**: [what was reviewed]
+- **Review request**: [what the user asked to determine]
+- **Inputs**: [paths, URLs, commit or diff range, pasted response, or other identifiers]
 
 ## Background and Scope
 
-[Reconstruct the context needed by a reader who has not seen the originating conversation. State what was and was not reviewed.]
+[Include what was not reviewed.]
 
 ## Evidence Reviewed
 
-- [Local artifact and `path:line`, git evidence, primary source, or authoritative URL]
-
 ## Analysis
-
-[Connect the evidence to the judgment. Separate direct observations, interpretations, counter-evidence, alternatives, and recommendations.]
 
 ## Conclusion
 
-[State what the evidence supports and the most important practical implication.]
-
 ## Limitations and Open Questions
 
-- [Skipped verification, unavailable source, uncertainty, assumption, or unresolved question; state "none identified" when appropriate]
+[Include skipped verification; write "none identified" when there are none.]
 ```
 
-For code defects or concrete operational risks, use this optional finding form when severity is useful:
+When severity is useful, write each finding in Analysis as:
 
 ```markdown
 ### [critical|major|minor|question|nit] Short title
 
 - **Location**: `path/to/file:line`
-- **Evidence**: [what was observed]
-- **Impact**: [why it matters]
-- **Recommendation**: [specific action, not applied]
+- **Evidence**:
+- **Impact**:
+- **Recommendation**: [not applied]
 ```
-
-Do not force severity findings onto general documents, pasted agent responses, research questions, system assessments, or design decisions.
-
-Before saving, verify that a capable reader with no access to the conversation can identify the subject, background, scope, evidence, reasoning, conclusion, reviewing agent, limitations, and open questions.
