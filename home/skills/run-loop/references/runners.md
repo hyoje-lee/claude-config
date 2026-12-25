@@ -6,7 +6,7 @@ Launch with the Agent tool.
 
 - A user-written roster is the explicit instruction that permits passing `effort`.
 - `model` takes only the aliases the Agent tool lists.
-- The worker keeps its full toolset whatever the prompt says, and the tool does not report which model ran. The integrity checks in SKILL.md are the only control on this runner.
+- The worker keeps its full toolset whatever the prompt says, and the tool does not report which model ran. The integrity checks in SKILL.md detect covered changes after the run; they do not prevent writes.
 - `view=tmux` has no effect.
 
 ## claude-cli

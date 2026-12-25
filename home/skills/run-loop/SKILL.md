@@ -83,7 +83,7 @@ Use `bash ${CLAUDE_SKILL_DIR}/scripts/tree_snapshot.sh` (if `${CLAUDE_SKILL_DIR}
 - `take` prints a snapshot: HEAD, the index, every changed or untracked file, and the grading inputs under `.loop/`.
 - `changed <snapshot>` prints the paths that differ from a saved snapshot, plus `!HEAD` or `!INDEX` when either moved.
 
-It cannot see git-ignored files or writes outside the repository.
+Except for the `.loop/` grading inputs, it cannot see git-ignored files or writes outside the repository. Paths containing newlines are unsupported.
 
 Do not write stage files while a worker is running, so that any `.loop/` path reported is the worker's doing. Save per-run snapshots as `logs/<run>.pre.snap`. Once a run's check has passed and its stage files are written, overwrite `logs/latest.snap` with a new `take`; do the same whenever you yourself change a file the snapshot covers.
 

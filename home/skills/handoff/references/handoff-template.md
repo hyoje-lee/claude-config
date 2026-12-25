@@ -99,5 +99,5 @@ Always keep Task Mission, Decision Record, Verified Current State, Open Question
 1. Read the applicable agent instructions and this handoff.
 2. Compare the recorded state with the current environment, and report and resolve meaningful drift before relying on it.
 3. Honor the constraints, rejected alternatives, and approval gates above.
-4. Propose Next Action 1 and wait for the user's go-ahead before running it.
+4. Propose Next Action 1 and wait unless the user has already told you in this session to continue or named the next action. In that case, report drift and proceed, stopping only if it makes the action unclear or unsafe. Prior-session approvals do not authorize gated actions here; honor current-session authorization and applicable approval rules.
 ````

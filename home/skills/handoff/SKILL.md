@@ -23,7 +23,7 @@ In the project root, not `~/.claude/`; other agents share the folder with their 
 
 1. **Merge earlier handoffs**: when continuing a task, find its folders under any date (`ls -dt .handoffs/*-{task-slug}`), read the most recent handoff from any author, and carry over what still matters. The reader must not have to follow a chain of handoffs.
 2. **Verify the live state**: check branch, `HEAD`, worktree, and referenced paths now rather than from memory, and re-run safe checks whose recorded results may be stale. Do not change the work (edit, sync, commit) to prepare the handoff.
-3. **Write the file** following [references/handoff-template.md](references/handoff-template.md). The source session ID is `${CLAUDE_SESSION_ID}`; if that still reads as a placeholder, use the `CODEX_THREAD_ID` environment variable, else write "not recorded".
+3. **Write the file** following [references/handoff-template.md](references/handoff-template.md). Record `${CLAUDE_SESSION_ID}` if it expands to a nonempty ID; otherwise use the `CODEX_THREAD_ID` environment variable. If neither provides an ID, write "not recorded".
 4. **Reread it as someone who never saw the conversation**, fill the gaps, then give the user the path and a brief overview.
 
 ## Content rules
