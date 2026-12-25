@@ -9,6 +9,7 @@
 #   - 무효 override·home/local 중복은 dry-run이 통과시키고 sync가 거부한다
 #   - 승인 프롬프트에 n을 주면 local/고아는 건드리지 않는다
 #   - local/의 자체 git 기록(.git·.gitignore)은 ~/.claude로 복사하지 않는다
+#   - settings.json은 내용으로 비교한다: 키 순서만 다르면 변경이 아니고, 배열 순서는 변경이다
 #
 # 단언은 파일 시스템 결과·종료 코드·경로 언급 여부 위주로 둔다. 안내 문구·요약
 # 포맷·프롬프트 개수가 바뀌어도 깨지지 않게 하기 위함이다(동작이 바뀔 때만 깨진다).
@@ -185,4 +186,30 @@ set +e; HOME="$HOME_DIR" "$FX/claude-sync-to-home" --bogus >/dev/null 2>&1; rc=$
 [ "$rc" -eq 2 ]                                || fail "알 수 없는 옵션이 exit 2가 아닙니다(exit $rc)."
 [ -z "$(ls -A "$H")" ]                         || fail "dry-run/옵션 오류가 HOME에 파일을 썼습니다."
 
+echo "[8] settings.json 키 순서: 순서만 다르면 변경 없음, 실제 변경만 표시"
+for ov in with without; do
+    new_fixture "s8-$ov"
+    [ "$ov" = without ] || echo '{"env":{"ONLY":"1"}}' > "$FX/local/settings.override.json"
+    run_sync y >/dev/null
+    jq 'to_entries | reverse | from_entries' "$H/settings.json" > "$TEST_ROOT/reordered.json"
+    ! cmp -s "$TEST_ROOT/reordered.json" "$H/settings.json" || fail "fixture의 키 순서가 바뀌지 않았습니다."
+    cp "$TEST_ROOT/reordered.json" "$H/settings.json"
+    out="$(run_diff)"; has "$out" "차이 없음"        || fail "키 순서만 다른데 dry-run이 변경으로 표시했습니다($ov override)."
+    out="$(run_sync y)"; has "$out" "변경 사항 없음" || fail "키 순서만 다른데 sync가 다시 썼습니다($ov override)."
+
+    jq '.language = "zz-old"' "$TEST_ROOT/reordered.json" > "$H/settings.json"
+    out="$(run_diff)"
+    [ "$(grep -cE '^[-+] ' <<<"$out")" -eq 2 ]     || fail "한 값만 바꿨는데 diff가 두 줄(-/+)이 아닙니다($ov override)."
+    run_sync y >/dev/null
+    jq -e '.language != "zz-old"' "$H/settings.json" >/dev/null || fail "실제 변경이 적용되지 않았습니다($ov override)."
+
+    jq '.permissions.deny |= reverse' "$H/settings.json" > "$TEST_ROOT/rev.json"; cp "$TEST_ROOT/rev.json" "$H/settings.json"
+    out="$(run_diff)"; has "$out" "settings.json"  || fail "배열 순서 변경을 감지하지 못했습니다($ov override)."
+done
+echo '{ broken' > "$H/settings.json"
+out="$(run_diff)"; has "$out" "{ broken"           || fail "깨진 settings.json의 원문을 보여 주지 않았습니다."
+run_sync y >/dev/null
+cmp -s "$H/settings.json" "$FX/home/settings.json" || fail "깨진 settings.json을 복구하지 못했습니다."
+
+###############################################################################
 echo "통과: claude diff/sync의 미리보기·적용·멱등성·거부 경로를 확인했습니다."
